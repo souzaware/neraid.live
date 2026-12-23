@@ -18,6 +18,8 @@ Data :: struct {
 
 ArticlePage_Data :: struct {
     title: string,
+    description: string,
+    canonical: string,
     content: string,
 }
 
@@ -107,7 +109,7 @@ generate_blog :: proc() {
             continue
         }
 
-        html, title := render_norg(string(data))
+        html, title, description := render_norg(string(data))
         date, slug, kind := parse_blog_path(f)
         if slug == "" {
             continue
@@ -115,11 +117,15 @@ generate_blog :: proc() {
         if title == "" {
             title = slug
         }
+        if description == "" {
+            description = "post no blog do neraid"
+        }
 
         out_dir := fmt.tprintf("deploy/blog/%s/%s", date, slug)
         os.make_directory_all(out_dir)
+        canonical := fmt.tprintf("https://neraid.live/blog/%s/%s/", date, slug)
 
-        body, rerr := mustache.render_from_filename("templates/article.html", ArticlePage_Data{title = title, content = html})
+        body, rerr := mustache.render_from_filename("templates/article.html", ArticlePage_Data{title = title, description = description, canonical = canonical, content = html})
         if rerr != nil {
             log.error(rerr)
             os.exit(1)
@@ -151,6 +157,27 @@ generate_blog :: proc() {
     }
     os.make_directory_all("deploy/blog")
     if werr := os.write_entire_file("deploy/blog/index.html", transmute([]u8)index); werr != nil {
+        log.error(werr)
+        os.exit(1)
+    }
+
+    write_sitemap(articles[:])
+}
+
+write_sitemap :: proc(articles: []Article) {
+    sb := strings.builder_make()
+    defer strings.builder_destroy(&sb)
+
+    strings.write_string(&sb, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+    strings.write_string(&sb, "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
+    strings.write_string(&sb, "    <url><loc>https://neraid.live/</loc></url>\n")
+    strings.write_string(&sb, "    <url><loc>https://neraid.live/blog/</loc></url>\n")
+    for a in articles {
+        fmt.sbprintf(&sb, "    <url><loc>https://neraid.live%s</loc></url>\n", a.url)
+    }
+    strings.write_string(&sb, "</urlset>\n")
+
+    if werr := os.write_entire_file("deploy/sitemap.xml", transmute([]u8)strings.to_string(sb)); werr != nil {
         log.error(werr)
         os.exit(1)
     }
@@ -198,7 +225,7 @@ parse_blog_path :: proc(path: string) -> (date, slug, kind: string) {
 INDENT := "            "
 LI_INDENT := "                "
 
-render_norg :: proc(content: string) -> (html, title: string) {
+render_norg :: proc(content: string) -> (html, title, description: string) {
     b := strings.builder_make()
     pb := strings.builder_make()
     defer strings.builder_destroy(&b)
@@ -230,6 +257,8 @@ render_norg :: proc(content: string) -> (html, title: string) {
                 key := strings.trim_space(trimmed[:idx])
                 if key == "title" && title == "" {
                     title = strings.trim_space(trimmed[idx + 1:])
+                } else if key == "description" && description == "" {
+                    description = strings.trim_space(trimmed[idx + 1:])
                 }
             }
             continue
@@ -337,7 +366,7 @@ render_norg :: proc(content: string) -> (html, title: string) {
     }
 
     close_blocks(&b, &pb, &in_code, &in_ul, &in_ol, &in_p)
-    return strings.clone(strings.to_string(b)), title
+    return strings.clone(strings.to_string(b)), title, description
 }
 
 close_blocks :: proc(b, pb: ^strings.Builder, in_code, in_ul, in_ol, in_p: ^bool) {

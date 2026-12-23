@@ -76,6 +76,31 @@ main {
     width: fit-content;
 }
 
+.home-intro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 24rem;
+    padding: 0 1rem;
+    margin-bottom: 1rem;
+    text-align: center;
+}
+
+.home-intro h1 {
+    display: block;
+    font-size: 2rem;
+    color: #9d00ff;
+    letter-spacing: 0.05rem;
+}
+
+.home-intro p {
+    display: block;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: lightyellow;
+}
+
 .social-row {
     display: flex;
     flex-direction: row;
